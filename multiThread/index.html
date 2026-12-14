@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多執行緒體驗室</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <h1>單執行緒 vs 多執行緒 體驗室</h1>
+  <p class="subtitle">
+    你的電腦有 <b id="core-count">?</b> 個 CPU 核心 <span class="core-src" id="core-src"></span>
+    <button class="link-btn" id="core-edit">修改</button>
+    <br>可以想成：最多能有幾位工人<b class="em">同時</b>動手做事
+  </p>
+  <div class="core-editor" id="core-editor" hidden>
+    <label>核心數 <input type="number" id="core-input" min="1" max="128"></label>
+    <button class="btn small" id="core-apply">套用</button>
+    <button class="btn small ghost" id="core-reset">還原自動偵測</button>
+    <p class="hint">瀏覽器算的是「邏輯核心」，一個實體核心可能被算成 2 個（超執行緒）；有些瀏覽器為了保護隱私，也會故意回報比較小的數字。如果知道這台電腦實際的核心數，可以在這裡修改。</p>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="compute">① 計算比賽</button>
+  <button class="tab" data-tab="io">② 等待型任務</button>
+  <button class="tab" data-tab="scaling">③ 工人越多越好嗎？</button>
+  <button class="tab" data-tab="balance">④ 怎麼分工比較好？</button>
+</nav>
+
+<main>
+
+  <!-- ① 計算比賽 -->
+  <section class="tab-page active" id="tab-compute">
+    <div class="explain">
+      <p><b>想像一下：</b>超市只有 <b>1 位收銀員</b>，大家只能排一條長長的隊伍；如果開了 <b>好幾個櫃台</b>，客人就能分散結帳，大家都更快離開。</p>
+      <p>電腦也一樣：<b>單執行緒</b>就像只有 1 位工人，工作一塊一塊照順序做；<b>多執行緒</b>就是請好幾位工人<b>同時</b>做不同的部分。按下「開始比賽」，看看誰比較快！</p>
+    </div>
+
+    <div class="controls">
+      <label>任務 <select id="c-task"></select></label>
+      <label>難度 <select id="c-diff"></select></label>
+      <label class="slider">多執行緒的工人數
+        <input type="range" id="c-workers" min="2" max="8" value="4">
+        <output id="c-workers-out">4</output> 位
+      </label>
+      <button class="btn primary" id="c-start">開始比賽</button>
+    </div>
+    <p class="task-intro" id="c-intro"></p>
+
+    <div class="panels" id="c-panels"></div>
+
+    <div class="result" id="c-result" hidden></div>
+  </section>
+
+  <!-- ② 等待型任務 -->
+  <section class="tab-page" id="tab-io">
+    <div class="explain">
+      <p><b>有些工作不是在「算」，而是在「等」</b>：例如下載檔案、等網路回應、等硬碟讀資料。等待的時候 CPU 其實是閒著的。</p>
+      <p>就像點外賣：一家一家打電話、等上一家送到才訂下一家，會等很久；如果<b>同時</b>向 10 家店點餐，大家一起送，總共只要等最慢的那一家。</p>
+    </div>
+
+    <div class="controls">
+      <label class="slider">右邊同時下載幾個檔案
+        <input type="range" id="io-k" min="2" max="10" value="10">
+        <output id="io-k-out">10</output> 個
+      </label>
+      <button class="btn" id="io-shuffle">換一批檔案</button>
+      <button class="btn primary" id="io-start">開始下載</button>
+    </div>
+
+    <div class="panels" id="io-panels">
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title">一次只下載 1 個（單執行緒）</div><div class="panel-timer" id="io-timer-0">0.00 秒</div></div>
+        <div class="file-list" id="io-list-0"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title" id="io-title-1">同時下載 10 個（多執行緒）</div><div class="panel-timer" id="io-timer-1">0.00 秒</div></div>
+        <div class="file-list" id="io-list-1"></div>
+      </div>
+    </div>
+    <div class="result" id="io-result" hidden></div>
+  </section>
+
+  <!-- ③ 效益遞減 -->
+  <section class="tab-page" id="tab-scaling">
+    <div class="explain">
+      <p>既然工人多會變快，那是不是<b>請越多工人越好</b>？</p>
+      <p>這個實驗會自動用 1 位、2 位、4 位……工人各做一次同樣的工作，把花的時間畫成圖。注意看：工人數<b>超過 CPU 核心數</b>之後會發生什麼事？</p>
+    </div>
+
+    <div class="controls">
+      <label>任務 <select id="s-task"></select></label>
+      <label>難度 <select id="s-diff"></select></label>
+      <button class="btn primary" id="s-start">開始實驗</button>
+    </div>
+    <p class="task-intro" id="s-plan"></p>
+
+    <div class="scaling-layout">
+      <div id="s-live"></div>
+      <div class="panel chart-panel">
+        <div class="panel-head"><div class="panel-title">工人數 vs 花費時間</div></div>
+        <div class="chart-wrap">
+          <canvas id="s-chart" width="800" height="520"></canvas>
+          <div class="tooltip" id="s-tip" hidden></div>
+        </div>
+        <div class="legend">
+          <span><i class="sw solid"></i>實際花費時間</span>
+          <span><i class="sw dashed"></i>理想情況（工人加倍、時間減半）</span>
+          <span><i class="sw core"></i>CPU 核心數</span>
+        </div>
+        <table class="data-table" id="s-table">
+          <thead><tr><th>工人數</th><th>花費時間</th><th>比 1 位工人快</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="result" id="s-result" hidden></div>
+  </section>
+
+  <!-- ④ 負載平衡 -->
+  <section class="tab-page" id="tab-balance">
+    <div class="explain">
+      <p>工人一樣多，<b>分工方式</b>不同，結果也會差很多！碎形圖<b>中間黑色的部分特別難算</b>，上下兩邊很簡單。</p>
+      <p><b>方式 A：</b>把圖平均切成幾條，每位工人固定負責一條 → 分到中間的工人做到天荒地老，其他人早早做完在旁邊發呆。<br>
+         <b>方式 B：</b>切成很多小塊放在一起，誰做完誰就再去拿下一塊 → 大家差不多同時收工。</p>
+    </div>
+
+    <div class="controls">
+      <label>難度 <select id="b-diff"></select></label>
+      <label class="slider">工人數
+        <input type="range" id="b-workers" min="2" max="8" value="6">
+        <output id="b-workers-out">6</output> 位
+      </label>
+      <button class="btn primary" id="b-start">開始比較</button>
+    </div>
+
+    <div class="panels" id="b-panels"></div>
+    <div class="result" id="b-result" hidden></div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  小提醒：測試時請關掉其他很耗電腦資源的程式，結果會比較準。每台電腦跑出來的時間都不一樣，這很正常！
+</footer>
+
+<script src="js/workerCode.js"></script>
+<script src="js/pool.js"></script>
+<script src="js/tasks.js"></script>
+<script src="js/panel.js"></script>
+<script src="js/app.js"></script>
+<script src="js/tabCompute.js"></script>
+<script src="js/tabIO.js"></script>
+<script src="js/tabScaling.js"></script>
+<script src="js/tabBalance.js"></script>
+</body>
+</html>
